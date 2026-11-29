@@ -1427,7 +1427,7 @@ export default function CaixaPage() {
             <div className="space-y-2">
               <label className="text-xs font-black text-gray-800">Remover Ingredientes:</label>
               <div className="flex flex-wrap gap-1.5">
-                {["Sem Maionese", "Sem Tomate", "Sem Milho", "Bem Passado", "Mal Passado"].map(
+                {["Sem Alface", "Sem Maionese", "Sem Tomate", "Sem Milho", "Bem Passado", "Mal Passado"].map(
                   (note) => {
                     const active = quickNotes.includes(note);
                     return (

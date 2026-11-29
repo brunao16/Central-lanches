@@ -703,7 +703,7 @@ export default function PublicMenuPage() {
                   Deseja retirar algo? (Opcional)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {["Sem Maionese", "Sem Tomate", "Sem Milho"].map((tag) => {
+                  {["Sem Alface", "Sem Maionese", "Sem Tomate", "Sem Milho"].map((tag) => {
                     const active = customNotes.includes(tag);
                     return (
                       <button
