@@ -17,6 +17,7 @@ export interface PrintOrderData {
   subtotal: number;
   deliveryFee?: number;
   discount?: number;
+  couponCode?: string | null;
   total: number;
   paymentMethod: string;
   amountReceived?: number | null;
@@ -199,7 +200,7 @@ export function printReceipt(order: PrintOrderData, target: PrintTarget = "CUSTO
     ${order.discount
         ? `
       <div class="item-row" style="font-size: 9.5px;">
-        <span>Desconto:</span>
+        <span>Desconto${order.couponCode ? ` (${order.couponCode})` : ""}:</span>
         <span>-${formatCurrency(order.discount)}</span>
       </div>
     `

@@ -69,6 +69,8 @@ export default function CaixaPage() {
   const [splitPix, setSplitPix] = useState("");
   const [amountReceived, setAmountReceived] = useState("");
   const [discount, setDiscount] = useState("0,00");
+  const [appliedCouponCode, setAppliedCouponCode] = useState("");
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [orderNotes, setOrderNotes] = useState("");
   const [lastFinishedOrder, setLastFinishedOrder] = useState<any>(null);
   const [mobileTab, setMobileTab] = useState<"catalog" | "cart">("catalog");
@@ -373,6 +375,7 @@ export default function CaixaPage() {
           deliveryAddress: deliveryAddress || undefined,
           deliveryFee: deliveryFee,
           discount: discountCents,
+          couponCode: appliedCouponCode || undefined,
           paymentMethod,
           amountReceived: paymentMethod === "DINHEIRO" && receivedCents > 0 ? receivedCents : undefined,
           notes: paymentNotes,
@@ -396,6 +399,7 @@ export default function CaixaPage() {
       setDeliveryAddress("");
       setAmountReceived("");
       setDiscount("0,00");
+      setAppliedCouponCode("");
       setOrderNotes("");
       loadData();
 
@@ -998,6 +1002,73 @@ export default function CaixaPage() {
                 </div>
               </div>
             )}
+
+            {/* Desconto ou Cupom */}
+            <div className="pt-2 border-t border-gray-100">
+              <div className="flex items-center justify-between text-[11px] font-bold text-gray-700 mb-1">
+                <span>Desconto / Cupom:</span>
+                {appliedCouponCode && (
+                  <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                    Cupom: {appliedCouponCode}
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Ex: 5,00 ou código"
+                  value={discount}
+                  onChange={(e) => {
+                    setDiscount(e.target.value);
+                    if (appliedCouponCode) setAppliedCouponCode("");
+                  }}
+                  className="flex-1 text-xs px-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-lg font-bold focus:outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  disabled={validatingCoupon}
+                  onClick={async () => {
+                    const clean = discount.trim().toUpperCase();
+                    if (!clean || clean === "0" || clean === "0,00") return;
+
+                    const parsedNum = Number(clean.replace(",", "."));
+                    if (!isNaN(parsedNum) && parsedNum > 0) {
+                      setAppliedCouponCode("");
+                      return;
+                    }
+
+                    setValidatingCoupon(true);
+                    try {
+                      const res = await fetch("/api/coupons/validate", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          code: clean,
+                          subtotal,
+                          deliveryFee,
+                        }),
+                      });
+                      const d = await res.json();
+                      if (res.ok) {
+                        setDiscount((d.coupon.discountCents / 100).toFixed(2).replace(".", ","));
+                        setAppliedCouponCode(d.coupon.code);
+                        alert(`Cupom "${d.coupon.code}" aplicado com sucesso!\n${d.coupon.description}`);
+                      } else {
+                        alert(d.error || "Cupom inválido ou expirado.");
+                      }
+                    } catch (e) {
+                      alert("Erro ao validar cupom.");
+                    } finally {
+                      setValidatingCoupon(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold border border-gray-200 active:scale-95 transition-all disabled:opacity-50"
+                  title="Aplicar código de cupom"
+                >
+                  {validatingCoupon ? "..." : "Aplicar"}
+                </button>
+              </div>
+            </div>
 
             {/* Totais e Botão de Finalizar */}
             <div className="pt-2 border-t border-gray-200 space-y-1 text-xs">

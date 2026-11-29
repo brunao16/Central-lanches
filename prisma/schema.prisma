@@ -106,6 +106,7 @@ model Order {
   subtotal        Int
   deliveryFee     Int           @default(0)
   discount        Int           @default(0)
+  couponCode      String?
   total           Int
   
   paymentMethod   String        @default("PIX")
@@ -190,4 +191,20 @@ model InventoryItem {
   cost        Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// -------------------------------------------------------------
+// CUPONS DE DESCONTO
+// -------------------------------------------------------------
+model Coupon {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  description   String?
+  discountType  String    @default("PERCENTAGE") // "PERCENTAGE", "FIXED", "FREE_SHIPPING"
+  discountValue Int       // Se PERCENTAGE: 20 (20%). Se FIXED: centavos (ex: 1000 = R$ 10,00)
+  maxUses       Int       @default(1) // 1 = uso único (só para um pedido)
+  usedCount     Int       @default(0)
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }

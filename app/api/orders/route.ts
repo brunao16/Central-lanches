@@ -11,6 +11,7 @@ const createOrderSchema = z.object({
   deliveryAddress: z.string().max(250).optional(),
   deliveryFee: z.number().int().min(0).optional(),
   discount: z.number().int().min(0).optional(),
+  couponCode: z.string().max(50).optional(),
   paymentMethod: z.enum(["DINHEIRO", "PIX", "DEBITO", "CREDITO", "MISTO"]),
   amountReceived: z.number().int().min(0).optional(),
   notes: z.string().max(300).optional(),

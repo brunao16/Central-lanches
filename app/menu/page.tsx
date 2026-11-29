@@ -62,7 +62,14 @@ export default function PublicMenuPage() {
 
   // Cupom de Desconto
   const [couponCode, setCouponCode] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountCents: number; description: string } | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountCents: number;
+    description: string;
+    discountType?: string;
+    discountValue?: number;
+  } | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
   const [couponError, setCouponError] = useState("");
 
   // Pix QR Code
@@ -237,34 +244,51 @@ export default function PublicMenuPage() {
   const totalItemsCount = cartList.reduce((acc, c) => acc + c.qty, 0);
   const subtotal = cartList.reduce((acc, c) => acc + c.item.price * c.qty, 0);
   const deliveryFee = orderType === "DELIVERY" ? (setting?.deliveryFee ?? 500) : 0;
-  const discountAmount = appliedCoupon ? Math.min(subtotal, appliedCoupon.discountCents) : 0;
+  const discountAmount = appliedCoupon
+    ? appliedCoupon.discountType === "PERCENTAGE" && appliedCoupon.discountValue
+      ? Math.round((subtotal * appliedCoupon.discountValue) / 100)
+      : appliedCoupon.discountType === "FREE_SHIPPING"
+      ? deliveryFee
+      : Math.min(subtotal, appliedCoupon.discountCents)
+    : 0;
   const total = Math.max(0, subtotal - discountAmount + deliveryFee);
 
-  function applyCoupon() {
+  async function applyCoupon() {
     setCouponError("");
     const clean = couponCode.trim().toUpperCase();
     if (!clean) return;
 
-    if (clean === "PRIMEIRACOMPRA" || clean === "BEMVINDO") {
-      setAppliedCoupon({
-        code: clean,
-        discountCents: 500,
-        description: "R$ 5,00 OFF de Boas-Vindas",
+    setValidatingCoupon(true);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code: clean,
+          subtotal,
+          deliveryFee,
+        }),
       });
-    } else if (clean === "LANCHE10" || clean === "DESCONTO10") {
+
+      const d = await res.json();
+      if (!res.ok) {
+        setCouponError(d.error || "Cupom inválido ou expirado.");
+        setAppliedCoupon(null);
+        return;
+      }
+
       setAppliedCoupon({
-        code: clean,
-        discountCents: 1000,
-        description: "R$ 10,00 OFF no pedido",
+        code: d.coupon.code,
+        discountCents: d.coupon.discountCents,
+        description: d.coupon.description,
+        discountType: d.coupon.discountType,
+        discountValue: d.coupon.discountValue,
       });
-    } else if (clean === "FRETEGRATIS") {
-      setAppliedCoupon({
-        code: clean,
-        discountCents: deliveryFee,
-        description: "Frete Grátis ativado",
-      });
-    } else {
-      setCouponError("Cupom inválido ou expirado.");
+    } catch (e: any) {
+      setCouponError("Erro ao validar cupom.");
+      setAppliedCoupon(null);
+    } finally {
+      setValidatingCoupon(false);
     }
   }
 
@@ -302,6 +326,7 @@ export default function PublicMenuPage() {
         deliveryAddress: orderType === "DELIVERY" ? deliveryAddress.trim() : undefined,
         deliveryFee,
         discount: discountAmount,
+        couponCode: appliedCoupon ? appliedCoupon.code : undefined,
         paymentMethod,
         amountReceived:
           paymentMethod === "DINHEIRO" && changeFor ? Math.round(parseFloat(changeFor.replace(",", ".")) * 100) : undefined,
@@ -919,9 +944,10 @@ export default function PublicMenuPage() {
                     />
                     <button
                       onClick={applyCoupon}
-                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl text-xs font-black active:scale-95 transition-all border border-zinc-700"
+                      disabled={validatingCoupon}
+                      className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl text-xs font-black active:scale-95 transition-all border border-zinc-700 disabled:opacity-50"
                     >
-                      Aplicar
+                      {validatingCoupon ? "..." : "Aplicar"}
                     </button>
                   </div>
                   {appliedCoupon && (

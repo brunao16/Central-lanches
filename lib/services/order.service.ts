@@ -16,6 +16,7 @@ export interface CreateOrderInput {
   deliveryAddress?: string;
   deliveryFee?: number;
   discount?: number;
+  couponCode?: string;
   paymentMethod: string;
   amountReceived?: number;
   notes?: string;
@@ -39,7 +40,42 @@ export class OrderService {
     }, 0);
 
     const deliveryFee = data.type === "DELIVERY" ? (data.deliveryFee || 0) : 0;
-    const discount = data.discount || 0;
+    let discount = data.discount || 0;
+    let appliedCouponCode: string | null = null;
+
+    if (data.couponCode && data.couponCode.trim()) {
+      const cleanCode = data.couponCode.trim().toUpperCase();
+      const coupon = await prisma.coupon.findUnique({
+        where: { code: cleanCode },
+      });
+
+      if (coupon) {
+        if (!coupon.active || coupon.usedCount >= coupon.maxUses) {
+          throw new Error("O cupom informado já foi utilizado ou está expirado.");
+        }
+
+        if (coupon.discountType === "PERCENTAGE") {
+          discount = Math.round((subtotal * coupon.discountValue) / 100);
+        } else if (coupon.discountType === "FIXED") {
+          discount = Math.min(subtotal, coupon.discountValue);
+        } else if (coupon.discountType === "FREE_SHIPPING") {
+          discount = deliveryFee;
+        }
+
+        appliedCouponCode = coupon.code;
+
+        // Atualiza a contagem de usos do cupom
+        const nextUsed = coupon.usedCount + 1;
+        await prisma.coupon.update({
+          where: { id: coupon.id },
+          data: {
+            usedCount: nextUsed,
+            active: nextUsed < coupon.maxUses,
+          },
+        });
+      }
+    }
+
     const total = Math.max(0, subtotal + deliveryFee - discount);
 
     let changeDue: number | undefined = undefined;
@@ -85,6 +121,7 @@ export class OrderService {
         subtotal,
         deliveryFee,
         discount,
+        couponCode: appliedCouponCode || (data.couponCode ? data.couponCode.trim().toUpperCase() : null),
         total,
         paymentMethod: data.paymentMethod,
         paid: true,
