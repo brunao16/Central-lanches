@@ -137,7 +137,7 @@ async function main() {
     },
     {
       name: "Misto",
-      description: "Presunto, mussarela, batata ou milho",
+      description: "Presunto, mussarela, batata e milho",
       price: 1900, // R$ 19,00
       costPrice: 750,
       imageUrl: burgerImg,
