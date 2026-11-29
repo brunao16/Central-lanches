@@ -49,6 +49,7 @@ export default function CaixaPage() {
   // Status do caixa
   const [register, setRegister] = useState<any>(null);
   const [openModal, setOpenModal] = useState(false);
+  const [accountingModal, setAccountingModal] = useState(false);
   const [initialAmount, setInitialAmount] = useState("100,00");
   const [closeModal, setCloseModal] = useState(false);
   const [finalAmount, setFinalAmount] = useState("");
@@ -153,6 +154,13 @@ export default function CaixaPage() {
 
       isFirstLoadRef.current = false;
       prevOrdersCountRef.current = novos.length;
+
+      // Sincroniza a contabilidade do caixa em tempo real conforme novos lanches e pedidos entram
+      const cashRes = await fetch(`/api/cash?t=${Date.now()}`, { cache: "no-store" });
+      if (cashRes.ok) {
+        const cashData = await cashRes.json();
+        setRegister(cashData.register);
+      }
     } catch (e) {
       console.error(e);
     }
@@ -220,11 +228,19 @@ export default function CaixaPage() {
   }, [cart, register, orderType, paymentMethod, customerName, customerPhone, deliveryAddress, discount, amountReceived]);
 
   // Lista de Adicionais disponíveis
-  const availableAddons = products.filter(
-    (p) =>
-      categories.find((c) => c.id === p.categoryId)?.name === "Adicionais" ||
-      p.name.startsWith("Adicional:")
-  );
+  const availableAddons = products
+    .filter(
+      (p) =>
+        categories.find((c) => c.id === p.categoryId)?.name === "Adicionais" ||
+        p.name.startsWith("Adicional:")
+    )
+    .filter((p) => {
+      // Na Barca não oferece Catupiry, apenas Cheddar e os demais adicionais
+      if (customizingProduct && customizingProduct.name.toLowerCase().includes("barca")) {
+        return !p.name.toLowerCase().includes("catupiry");
+      }
+      return true;
+    });
 
   function openCustomizer(p: any) {
     // Se for bebida ou sobremesa simples sem adicionais, adiciona direto
@@ -381,6 +397,7 @@ export default function CaixaPage() {
       setAmountReceived("");
       setDiscount("0,00");
       setOrderNotes("");
+      loadData();
 
       // Imprime automaticamente a comanda para o cliente/motoboy
       printReceipt({
@@ -447,36 +464,19 @@ export default function CaixaPage() {
 
       // Imprime o cupom térmico Z de Fechamento de Caixa
       if (register) {
-        const movements = register.movements || [];
-        let salesTotal = 0;
-        let salesCount = 0;
-        let suppliesTotal = 0;
-        let bleedsTotal = 0;
-        const payments: Record<string, number> = {};
-
-        movements.forEach((m: any) => {
-          if (m.type === "VENDA") {
-            salesTotal += m.amount;
-            salesCount += 1;
-            const method = m.order?.paymentMethod || "OUTROS";
-            payments[method] = (payments[method] || 0) + m.amount;
-          } else if (m.type === "SUPRIMENTO") {
-            suppliesTotal += m.amount;
-          } else if (m.type === "SANGRIA") {
-            bleedsTotal += m.amount;
-          }
-        });
+        const summary = register.summary || {};
+        const payments = summary.payments || {};
 
         printRegisterCloseReceipt({
           openedAt: register.openedAt,
           closedAt: new Date(),
           initialAmount: register.initialAmount,
           finalAmount: parseCurrencyToCents(finalAmount),
-          expectedAmount: data.register?.expectedAmount || (register.initialAmount + salesTotal + suppliesTotal - bleedsTotal),
-          salesTotal,
-          suppliesTotal,
-          bleedsTotal,
-          salesCount,
+          expectedAmount: summary.expectedCashInDrawer ?? data.register?.expectedAmount ?? register.initialAmount,
+          salesTotal: summary.salesTotal ?? 0,
+          suppliesTotal: summary.suppliesTotal ?? 0,
+          bleedsTotal: summary.bleedsTotal ?? 0,
+          salesCount: summary.salesCount ?? 0,
           payments,
         });
       }
@@ -610,20 +610,58 @@ export default function CaixaPage() {
           )}
 
           {/* Topo: Status do Caixa e Busca */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm">
-            <div className="flex items-center gap-3">
-              <div
-                className={`p-2.5 rounded-xl ${register ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"
-                  }`}
-              >
-                {register ? <Unlock size={20} /> : <Lock size={20} />}
-              </div>
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Status do Caixa</span>
-                <div className="text-sm font-extrabold text-gray-900">
-                  {register ? `Aberto (Fundo: ${formatCurrency(register.initialAmount)})` : "Caixa Fechado"}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-gray-200/80 shadow-sm">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`p-2.5 rounded-xl ${register ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"
+                    }`}
+                >
+                  {register ? <Unlock size={20} /> : <Lock size={20} />}
+                </div>
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Status do Caixa</span>
+                  <div className="text-sm font-extrabold text-gray-900">
+                    {register ? `Aberto (Fundo: ${formatCurrency(register.initialAmount)})` : "Caixa Fechado"}
+                  </div>
                 </div>
               </div>
+
+              {register && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-left">
+                    <div className="text-[10px] font-bold uppercase text-emerald-700">Vendas do Turno</div>
+                    <div className="text-sm font-black text-emerald-900">
+                      {formatCurrency(register.summary?.salesTotal || 0)}
+                      <span className="text-[10px] font-bold text-emerald-700 ml-1">
+                        ({register.summary?.salesCount || 0} ped. / {register.summary?.itemsCount || 0} lanches)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl text-left">
+                    <div className="text-[10px] font-bold uppercase text-blue-700">Gaveta (Dinheiro)</div>
+                    <div className="text-sm font-black text-blue-900">
+                      {formatCurrency(register.summary?.expectedCashInDrawer ?? register.initialAmount)}
+                    </div>
+                  </div>
+
+                  <div className="bg-purple-50 border border-purple-200 px-3 py-1.5 rounded-xl text-left hidden sm:block">
+                    <div className="text-[10px] font-bold uppercase text-purple-700">Pix / Cartões</div>
+                    <div className="text-xs font-black text-purple-900">
+                      Pix: {formatCurrency(register.summary?.payments?.PIX || 0)} | Cartão: {formatCurrency((register.summary?.payments?.DEBITO || 0) + (register.summary?.payments?.CREDITO || 0))}
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => setAccountingModal(true)}
+                    className="px-3 py-2 text-xs font-bold rounded-xl border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 active:scale-95 transition-all flex items-center gap-1.5"
+                    title="Conferir todos os lanches, pedidos e valores detalhados deste turno"
+                  >
+                    <span>📊 Contabilidade</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
@@ -1065,17 +1103,55 @@ export default function CaixaPage() {
       {/* Modal Fechamento de Caixa */}
       {closeModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-            <h3 className="font-extrabold text-lg text-gray-900">Conferência e Fechamento</h3>
-            <p className="text-xs text-gray-500">Conte o dinheiro físico da gaveta e digite o valor abaixo.</p>
-            <input
-              type="text"
-              value={finalAmount}
-              onChange={(e) => setFinalAmount(e.target.value)}
-              placeholder="Ex: 350,00"
-              className="w-full text-center text-xl font-black px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:border-primary focus:outline-none"
-            />
-            <div className="flex gap-2">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <h3 className="font-extrabold text-lg text-gray-900">Conferência e Fechamento de Caixa</h3>
+            <p className="text-xs text-gray-500">Confira as vendas do turno e conte o dinheiro físico da gaveta.</p>
+
+            {register?.summary && (
+              <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="flex justify-between font-bold text-gray-700 pb-1.5 border-b border-gray-200">
+                  <span>Total Vendas ({register.summary.salesCount} ped. / {register.summary.itemsCount} lanches):</span>
+                  <span className="text-emerald-700 font-extrabold">{formatCurrency(register.summary.salesTotal)}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-[11px] text-gray-600">
+                  <div>Pix: <span className="font-bold">{formatCurrency(register.summary.payments?.PIX || 0)}</span></div>
+                  <div>Cartões: <span className="font-bold">{formatCurrency((register.summary.payments?.DEBITO || 0) + (register.summary.payments?.CREDITO || 0))}</span></div>
+                  <div>Dinheiro Vendas: <span className="font-bold">{formatCurrency(register.summary.cashSalesTotal || 0)}</span></div>
+                  <div>Fundo Inicial: <span className="font-bold">{formatCurrency(register.initialAmount)}</span></div>
+                  {register.summary.suppliesTotal > 0 && <div>Suprimentos: <span className="font-bold text-emerald-600">+{formatCurrency(register.summary.suppliesTotal)}</span></div>}
+                  {register.summary.bleedsTotal > 0 && <div>Sangrias: <span className="font-bold text-amber-600">-{formatCurrency(register.summary.bleedsTotal)}</span></div>}
+                </div>
+                <div className="pt-2 border-t border-gray-200 flex justify-between items-center text-xs font-black text-gray-900">
+                  <span>Dinheiro Físico Esperado na Gaveta:</span>
+                  <span className="text-blue-700 text-sm">{formatCurrency(register.summary.expectedCashInDrawer)}</span>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="text-xs font-bold text-gray-700 block mb-1">Valor Contado em Gaveta (R$)</label>
+              <input
+                type="text"
+                value={finalAmount}
+                onChange={(e) => setFinalAmount(e.target.value)}
+                placeholder="Ex: 350,00"
+                className="w-full text-center text-xl font-black px-4 py-3 bg-white border border-gray-200 rounded-xl focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            {finalAmount && register?.summary && (
+              <div className="text-center text-xs font-bold">
+                {(() => {
+                  const counted = parseCurrencyToCents(finalAmount);
+                  const diff = counted - (register.summary.expectedCashInDrawer ?? register.initialAmount);
+                  if (diff === 0) return <span className="text-emerald-600">✓ Valor exato (sem diferença na gaveta)</span>;
+                  if (diff > 0) return <span className="text-blue-600">+ Sobra de {formatCurrency(diff)} na gaveta</span>;
+                  return <span className="text-red-600">- Falta de {formatCurrency(Math.abs(diff))} na gaveta</span>;
+                })()}
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setCloseModal(false)}
                 className="flex-1 py-2.5 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl"
@@ -1086,7 +1162,104 @@ export default function CaixaPage() {
                 onClick={handleCloseRegister}
                 className="flex-1 py-2.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-sm"
               >
-                Fechar Caixa
+                Confirmar e Imprimir Z
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Contabilidade Detalhada do Turno */}
+      {accountingModal && register && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <div>
+                <h3 className="font-black text-lg text-gray-900">Contabilidade do Turno</h3>
+                <p className="text-xs text-gray-500">
+                  Aberto em: {new Date(register.openedAt).toLocaleString("pt-BR")}
+                </p>
+              </div>
+              <button
+                onClick={() => setAccountingModal(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Cards de Métricas */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl">
+                <span className="text-[10px] uppercase font-bold text-emerald-700 block">Total Vendas</span>
+                <span className="text-base font-black text-emerald-900">
+                  {formatCurrency(register.summary?.salesTotal || 0)}
+                </span>
+                <span className="text-[10px] text-emerald-700 block mt-0.5">
+                  {register.summary?.salesCount || 0} ped. ({register.summary?.itemsCount || 0} lanches)
+                </span>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-xl">
+                <span className="text-[10px] uppercase font-bold text-blue-700 block">Dinheiro Gaveta</span>
+                <span className="text-base font-black text-blue-900">
+                  {formatCurrency(register.summary?.expectedCashInDrawer ?? register.initialAmount)}
+                </span>
+                <span className="text-[10px] text-blue-700 block mt-0.5">
+                  Fundo: {formatCurrency(register.initialAmount)}
+                </span>
+              </div>
+              <div className="bg-purple-50 border border-purple-200 p-2.5 rounded-xl">
+                <span className="text-[10px] uppercase font-bold text-purple-700 block">Pix Recebido</span>
+                <span className="text-base font-black text-purple-900">
+                  {formatCurrency(register.summary?.payments?.PIX || 0)}
+                </span>
+                <span className="text-[10px] text-purple-700 block mt-0.5">Direto na conta</span>
+              </div>
+              <div className="bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
+                <span className="text-[10px] uppercase font-bold text-amber-700 block">Cartão Déb/Créd</span>
+                <span className="text-base font-black text-amber-900">
+                  {formatCurrency((register.summary?.payments?.DEBITO || 0) + (register.summary?.payments?.CREDITO || 0))}
+                </span>
+                <span className="text-[10px] text-amber-700 block mt-0.5">Máquina</span>
+              </div>
+            </div>
+
+            {/* Lista dos Lanches / Pedidos que Entraram */}
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              <div className="font-extrabold text-xs text-gray-700 uppercase tracking-wider">
+                Lanches e Pedidos que entraram neste turno:
+              </div>
+              {register.movements?.filter((m: any) => m.type === "VENDA").length === 0 ? (
+                <div className="p-4 text-center text-xs text-gray-400">Nenhum pedido entrou ainda neste turno.</div>
+              ) : (
+                register.movements
+                  ?.filter((m: any) => m.type === "VENDA")
+                  .map((m: any) => (
+                    <div key={m.id} className="p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs space-y-1">
+                      <div className="flex items-center justify-between font-bold">
+                        <span className="text-gray-900">{m.description}</span>
+                        <span className="text-emerald-700 font-black">{formatCurrency(m.amount)}</span>
+                      </div>
+                      {m.order?.items && m.order.items.length > 0 && (
+                        <div className="text-[11px] text-gray-500 font-medium">
+                          {m.order.items.map((it: any) => `${it.quantity}x ${it.productName}${it.notes ? ` (${it.notes})` : ""}`).join(" • ")}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-gray-400 flex items-center justify-between pt-1">
+                        <span>Horário: {new Date(m.createdAt).toLocaleTimeString("pt-BR")}</span>
+                        <span className="font-bold text-gray-600">{m.order?.paymentMethod || "OUTROS"} • Status: {m.order?.status || "OK"}</span>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-gray-100 flex justify-end">
+              <button
+                onClick={() => setAccountingModal(false)}
+                className="px-4 py-2 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl"
+              >
+                Fechar
               </button>
             </div>
           </div>
@@ -1254,7 +1427,7 @@ export default function CaixaPage() {
             <div className="space-y-2">
               <label className="text-xs font-black text-gray-800">Remover Ingredientes:</label>
               <div className="flex flex-wrap gap-1.5">
-                {["Sem Cebola", "Sem Maionese", "Sem Salada", "Sem Tomate", "Sem Milho", "Bem Passado", "Mal Passado"].map(
+                {["Sem Maionese", "Sem Tomate", "Sem Milho", "Bem Passado", "Mal Passado"].map(
                   (note) => {
                     const active = quickNotes.includes(note);
                     return (

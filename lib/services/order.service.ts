@@ -136,7 +136,7 @@ export class OrderService {
   }
 
   static async updateStatus(orderId: string, status: string, cancelReason?: string, deliveryDriver?: string) {
-    return await prisma.order.update({
+    const updated = await prisma.order.update({
       where: { id: orderId },
       data: {
         status,
@@ -147,5 +147,14 @@ export class OrderService {
         items: true,
       },
     });
+
+    if (status === "CANCELADO") {
+      // Remove movimentação de venda do caixa quando o pedido for cancelado
+      await prisma.cashMovement.deleteMany({
+        where: { orderId: orderId },
+      });
+    }
+
+    return updated;
   }
 }

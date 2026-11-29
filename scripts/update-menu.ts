@@ -295,7 +295,7 @@ async function main() {
   const barcas = [
     {
       name: "Barca Moça Bonita",
-      description: "1 Lanche Moça bonita partido ao meio, batata frita com cheddar ou catupiry, tirinhas de frango empanadas e molhos da casa",
+      description: "1 - Lanche Moça bonita partido ao meio, batata frita com cheddar, tirinhas de frango empanadas e molhos da casa",
       price: 7000, // R$ 70,00
       costPrice: 2800,
       imageUrl: barcaImg,
@@ -314,6 +314,14 @@ async function main() {
       description: "Garrafa 2L bem gelada para acompanhar seu lanche",
       price: 1600, // R$ 16,00
       costPrice: 900,
+      imageUrl: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&auto=format&fit=crop&q=80",
+      categoryId: catBebidas.id,
+    },
+    {
+      name: "Coca-Cola 1 Litro",
+      description: "Garrafa 1L bem gelada para acompanhar seu lanche",
+      price: 1200, // R$ 12,00
+      costPrice: 600,
       imageUrl: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&auto=format&fit=crop&q=80",
       categoryId: catBebidas.id,
     },

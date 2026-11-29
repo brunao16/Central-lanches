@@ -101,12 +101,17 @@ export default function PublicMenuPage() {
   }, []);
 
   const addonsList = useMemo(() => {
-    return products.filter(
+    const list = products.filter(
       (p) =>
         categories.find((c) => c.id === p.categoryId)?.name === "Adicionais" ||
         p.name.startsWith("Adicional:")
     );
-  }, [products, categories]);
+    // Na Barca não oferece Catupiry, apenas Cheddar e os demais adicionais
+    if (customizingProduct && customizingProduct.name.toLowerCase().includes("barca")) {
+      return list.filter((p) => !p.name.toLowerCase().includes("catupiry"));
+    }
+    return list;
+  }, [products, categories, customizingProduct]);
 
   // Produtos sugeridos para Upsell (Batatas e Bebidas)
   const upsellProducts = useMemo(() => {
@@ -698,7 +703,7 @@ export default function PublicMenuPage() {
                   Deseja retirar algo? (Opcional)
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {["Sem Cebola", "Sem Maionese", "Sem Salada", "Sem Tomate", "Sem Milho"].map((tag) => {
+                  {["Sem Maionese", "Sem Tomate", "Sem Milho"].map((tag) => {
                     const active = customNotes.includes(tag);
                     return (
                       <button

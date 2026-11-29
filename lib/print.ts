@@ -346,11 +346,11 @@ export function printRegisterCloseReceipt(data: PrintRegisterCloseData) {
   <div class="divider"></div>
 
   <div class="item-row bold">
-    <span>Valor Esperado em Gaveta:</span>
+    <span>Valor Esperado em Gaveta (Dinheiro):</span>
     <span>${formatCurrency(data.expectedAmount)}</span>
   </div>
   <div class="item-row bold" style="font-size: 14px;">
-    <span>Valor Contado:</span>
+    <span>Valor Contado em Gaveta:</span>
     <span>${formatCurrency(data.finalAmount)}</span>
   </div>
   <div class="item-row bold" style="color: ${diff === 0 ? "#000" : diff > 0 ? "blue" : "red"}">

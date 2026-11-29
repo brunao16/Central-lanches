@@ -177,6 +177,14 @@ async function main() {
     // Bebidas
     {
       categoryId: catBebidas.id,
+      name: "Coca-Cola 1 Litro",
+      description: "Garrafa 1L bem gelada para acompanhar seu lanche.",
+      price: 1200,
+      costPrice: 600,
+      imageUrl: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=600&auto=format&fit=crop&q=80",
+    },
+    {
+      categoryId: catBebidas.id,
       name: "Coca-Cola Original Lata 350ml",
       description: "Lata gelada 350ml.",
       price: 600,

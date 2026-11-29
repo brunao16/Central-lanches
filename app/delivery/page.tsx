@@ -149,8 +149,11 @@ export default function DeliveryPage() {
           {deliveries
             .filter((o) => filterNeighborhood === "all" || o.deliveryAddress?.includes(filterNeighborhood))
             .map((order) => {
-            const mapsUrl = order.deliveryAddress
-              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.deliveryAddress)}`
+            const address = order.deliveryAddress
+              ? order.deliveryAddress.includes("Congonhal") ? order.deliveryAddress : `${order.deliveryAddress}, Congonhal - MG`
+              : "";
+            const mapsUrl = address
+              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
               : "#";
 
             const waMsgPreparo = `Olá, ${order.customerName || "Cliente"}! Seu pedido #${order.code} da Central Lanches está sendo preparado na chapa com capricho! 🍔🍟`;
