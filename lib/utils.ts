@@ -61,3 +61,34 @@ export function createWhatsAppLink(phone: string, message: string): string {
   const fullPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
   return `https://wa.me/${fullPhone}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Formata endereço para geolocalização e rotas no GPS.
+ * Garante que a cidade e estado estejam presentes para o Google Maps não se perder.
+ */
+export function formatAddressForGps(address?: string | null, city = "Congonhal - MG"): string {
+  if (!address || !address.trim()) return "";
+  const cleaned = address.trim();
+  if (cleaned.toLowerCase().includes("congonhal")) {
+    return cleaned;
+  }
+  return `${cleaned}, ${city}`;
+}
+
+/**
+ * Gera URL oficial de rotas/navegação do Google Maps (modo trânsito/carro/moto).
+ */
+export function createGoogleMapsRouteUrl(address?: string | null, city = "Congonhal - MG"): string {
+  const fullAddress = formatAddressForGps(address, city);
+  if (!fullAddress) return "#";
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fullAddress)}&travelmode=driving`;
+}
+
+/**
+ * Gera URL de navegação direta para o Waze.
+ */
+export function createWazeRouteUrl(address?: string | null, city = "Congonhal - MG"): string {
+  const fullAddress = formatAddressForGps(address, city);
+  if (!fullAddress) return "#";
+  return `https://waze.com/ul?q=${encodeURIComponent(fullAddress)}&navigate=yes`;
+}

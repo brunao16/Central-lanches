@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatCurrency, createWhatsAppLink } from "@/lib/utils";
-import { Bike, Navigation, Phone, CheckCircle2, MessageSquare, RefreshCw } from "lucide-react";
+import { formatCurrency, createWhatsAppLink, createGoogleMapsRouteUrl, createWazeRouteUrl } from "@/lib/utils";
+import { Bike, Navigation, Phone, CheckCircle2, MessageSquare, RefreshCw, MapPin } from "lucide-react";
 
 export default function MotoboyPage() {
   const [deliveries, setDeliveries] = useState<any[]>([]);
@@ -86,9 +86,8 @@ export default function MotoboyPage() {
       {/* Lista de Entregas Pendentes */}
       <div className="space-y-3">
         {deliveries.map((order) => {
-          const mapsUrl = order.deliveryAddress
-            ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.deliveryAddress)}`
-            : "#";
+          const mapsUrl = createGoogleMapsRouteUrl(order.deliveryAddress);
+          const wazeUrl = createWazeRouteUrl(order.deliveryAddress);
 
           const waChegando = `Olá, ${order.customerName || "Cliente"}! Sou o entregador da Central Lanches 🛵, acabei de chegar no seu endereço com o pedido #${order.code}!`;
           const waLink = order.customerPhone ? createWhatsAppLink(order.customerPhone, waChegando) : "#";
@@ -124,33 +123,61 @@ export default function MotoboyPage() {
                 </div>
               </div>
 
-              {/* Botões de Ação Imediata para o Motoboy */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              {/* Botões de Rotas GPS e Contato */}
+              <div className="space-y-2 pt-1">
                 {order.deliveryAddress && (
-                  <a
-                    href={mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all"
-                  >
-                    <Navigation size={15} />
-                    <span>Abrir GPS</span>
-                  </a>
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                      title="Abrir rota traçada no Google Maps"
+                    >
+                      <Navigation size={15} />
+                      <span>Google Maps</span>
+                    </a>
+
+                    <a
+                      href={wazeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 bg-sky-500 hover:bg-sky-600 active:scale-95 text-white font-extrabold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                      title="Abrir rota traçada no Waze"
+                    >
+                      <MapPin size={15} />
+                      <span>Waze GPS</span>
+                    </a>
+                  </div>
                 )}
 
-                {order.customerPhone ? (
-                  <a
-                    href={waLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all"
-                  >
-                    <MessageSquare size={15} />
-                    <span>Avisar no Zap</span>
-                  </a>
-                ) : (
-                  <div className="text-center text-[10px] text-gray-400 self-center">Sem telefone</div>
-                )}
+                <div className="grid grid-cols-2 gap-2">
+                  {order.customerPhone ? (
+                    <a
+                      href={waLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                    >
+                      <MessageSquare size={14} />
+                      <span>Avisar no Zap</span>
+                    </a>
+                  ) : (
+                    <div className="text-center text-[10px] text-gray-400 self-center">Sem WhatsApp</div>
+                  )}
+
+                  {order.customerPhone ? (
+                    <a
+                      href={`tel:${order.customerPhone.replace(/\D/g, "")}`}
+                      className="py-2 px-3 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-800 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 border border-gray-200 transition-all"
+                    >
+                      <Phone size={14} />
+                      <span>Ligar</span>
+                    </a>
+                  ) : (
+                    <div className="text-center text-[10px] text-gray-400 self-center">Sem telefone</div>
+                  )}
+                </div>
               </div>
 
               {/* Informações de Pagamento / Cobrança */}

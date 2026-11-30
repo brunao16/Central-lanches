@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AdminShell from "@/components/layout/AdminShell";
-import { formatCurrency, createWhatsAppLink } from "@/lib/utils";
+import { formatCurrency, createWhatsAppLink, createGoogleMapsRouteUrl, createWazeRouteUrl } from "@/lib/utils";
 import { printReceipt } from "@/lib/print";
 import { Bike, Phone, MapPin, Send, CheckCircle2, Navigation, Printer } from "lucide-react";
 
@@ -149,12 +149,8 @@ export default function DeliveryPage() {
           {deliveries
             .filter((o) => filterNeighborhood === "all" || o.deliveryAddress?.includes(filterNeighborhood))
             .map((order) => {
-            const address = order.deliveryAddress
-              ? order.deliveryAddress.includes("Congonhal") ? order.deliveryAddress : `${order.deliveryAddress}, Congonhal - MG`
-              : "";
-            const mapsUrl = address
-              ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-              : "#";
+            const mapsUrl = createGoogleMapsRouteUrl(order.deliveryAddress);
+            const wazeUrl = createWazeRouteUrl(order.deliveryAddress);
 
             const waMsgPreparo = `Olá, ${order.customerName || "Cliente"}! Seu pedido #${order.code} da Central Lanches está sendo preparado na chapa com capricho! 🍔🍟`;
             const waLinkPreparo = order.customerPhone ? createWhatsAppLink(order.customerPhone, waMsgPreparo) : "#";
@@ -208,15 +204,28 @@ export default function DeliveryPage() {
                   {/* Ações de Rota GPS e Impressão de Via */}
                   <div className="flex gap-2 pt-1">
                     {order.deliveryAddress && (
-                      <a
-                        href={mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 py-2 px-3 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
-                      >
-                        <Navigation size={14} />
-                        <span>Abrir GPS / Rota</span>
-                      </a>
+                      <div className="flex gap-1.5 flex-1">
+                        <a
+                          href={mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-2 px-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                          title="Abrir rota no Google Maps"
+                        >
+                          <Navigation size={14} />
+                          <span>Google Maps</span>
+                        </a>
+                        <a
+                          href={wazeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2 px-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all"
+                          title="Abrir rota no Waze"
+                        >
+                          <MapPin size={14} />
+                          <span>Waze</span>
+                        </a>
+                      </div>
                     )}
                     <button
                       onClick={() => handlePrintDelivery(order)}
