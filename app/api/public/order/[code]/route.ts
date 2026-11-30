@@ -4,13 +4,17 @@ import { prisma } from "@/lib/prisma";
 export async function GET(req: Request, { params }: { params: Promise<{ code: string }> }) {
   try {
     const { code } = await params;
-    const cleanCode = code.startsWith("%23") ? decodeURIComponent(code) : (code.startsWith("#") ? code : `#${code}`);
+    const raw = decodeURIComponent(code || "").trim();
+    const withoutHash = raw.replace(/^#+/, "");
+    const withHash = `#${withoutHash}`;
 
     const order = await prisma.order.findFirst({
       where: {
         OR: [
-          { code: cleanCode },
-          { id: code },
+          { code: raw },
+          { code: withoutHash },
+          { code: withHash },
+          { id: raw },
         ],
       },
       include: {

@@ -2,8 +2,8 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
-import { formatCurrency, formatDateTime } from "@/lib/utils";
-import { Clock, CheckCircle2, Bike, ChefHat, AlertCircle, ArrowLeft, Bell, Volume2 } from "lucide-react";
+import { formatCurrency, formatDateTime, createWhatsAppLink } from "@/lib/utils";
+import { Clock, CheckCircle2, Bike, ChefHat, AlertCircle, ArrowLeft, Bell, Volume2, MessageSquare } from "lucide-react";
 import Link from "next/link";
 
 function playStatusSound() {
@@ -190,6 +190,26 @@ export default function AcompanharPedidoPage() {
             <span>Total:</span>
             <span className="text-red-500">{formatCurrency(order.total)}</span>
           </div>
+        </div>
+
+        {/* Ações de Suporte e Novo Pedido */}
+        <div className="space-y-2 pt-1">
+          <a
+            href={createWhatsAppLink("35991730509", `Olá, Central Lanches! Gostaria de informações sobre meu pedido #${order.code}.`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-950 active:scale-95 transition-all"
+          >
+            <MessageSquare size={16} />
+            <span>Falar com a Central Lanches no WhatsApp</span>
+          </a>
+
+          <Link
+            href="/menu"
+            className="block w-full py-3 bg-[#141820] hover:bg-[#1a202c] text-gray-300 hover:text-white text-center font-bold text-xs rounded-2xl border border-gray-800 transition-all"
+          >
+            ← Fazer Novo Pedido
+          </Link>
         </div>
       </div>
     </div>

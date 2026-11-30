@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Flame,
   Bike,
+  MessageSquare,
 } from "lucide-react";
 
 interface MenuItem {
@@ -59,6 +60,7 @@ export default function PublicMenuPage() {
   const [changeFor, setChangeFor] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [finishedOrder, setFinishedOrder] = useState<any>(null);
+  const [whatsappOrderLink, setWhatsappOrderLink] = useState("");
 
   // Cupom de Desconto
   const [couponCode, setCouponCode] = useState("");
@@ -346,18 +348,30 @@ export default function PublicMenuPage() {
       setCart({});
       setCartOpen(false);
 
-      if (customerPhone) {
-        const orderUrl = `${window.location.origin}/pedido/${d.order.code}`;
-        const itemsList = cartList
-          .map((c) => `• ${c.qty}x ${c.item.name}${c.notes ? ` (${c.notes})` : ""}`)
-          .join("\n");
-        const waMsg = `Olá, ${customerName}! 🍔\nSeu pedido *#${d.order.code}* na *Central Lanches* foi recebido com sucesso!\n\n*Resumo:*\n${itemsList}\n\n*Total:* ${formatCurrency(d.order.total)}\n*Pagamento:* ${paymentMethod}\n\nAcompanhe o status ao vivo aqui:\n${orderUrl}`;
-        const waLink = createWhatsAppLink(customerPhone, waMsg);
+      const orderCode = d.order.code;
+      const orderUrl = `${window.location.origin}/pedido/${orderCode}`;
+      const itemsList = cartList
+        .map((c) => `• ${c.qty}x ${c.item.name}${c.notes ? ` (${c.notes})` : ""}`)
+        .join("\n");
 
-        setTimeout(() => {
-          window.open(waLink, "_blank");
-        }, 1200);
-      }
+      // Destinatário: WhatsApp da Lanchonete
+      const restaurantPhone = setting?.phone || "35 991730509";
+      const tipoEntrega =
+        orderType === "DELIVERY"
+          ? `🛵 Entrega (${deliveryAddress.trim()})`
+          : orderType === "MESA"
+          ? `🍽️ Mesa ${tableNumber || "S/N"}`
+          : "🛍️ Retirada no Balcão";
+
+      const waMsg = `Olá, Central Lanches! 🍔\nAcabei de enviar meu pedido pelo cardápio online!\n\n*Pedido:* #${orderCode}\n*Cliente:* ${customerName.trim()}\n*WhatsApp:* ${customerPhone.trim()}\n*Tipo:* ${tipoEntrega}\n\n*Itens do Pedido:*\n${itemsList}\n\n*Total:* ${formatCurrency(d.order.total)}\n*Pagamento:* ${paymentMethod}\n\nAcompanhe o status ao vivo aqui:\n${orderUrl}`;
+
+      const waLink = createWhatsAppLink(restaurantPhone, waMsg);
+      setWhatsappOrderLink(waLink);
+
+      // Tenta abrir WhatsApp imediatamente
+      try {
+        window.open(waLink, "_blank");
+      } catch (e) { }
 
       if (paymentMethod === "PIX" && setting?.pixKey) {
         const pixCode = generatePixPayload({
@@ -440,6 +454,18 @@ export default function PublicMenuPage() {
           </div>
 
           <div className="space-y-2 pt-2">
+            {whatsappOrderLink && (
+              <a
+                href={whatsappOrderLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl active:scale-95 transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2"
+              >
+                <MessageSquare size={16} />
+                <span>Enviar Pedido no WhatsApp da Lanchonete</span>
+              </a>
+            )}
+
             <a
               href={`/pedido/${encodeURIComponent(finishedOrder.code)}`}
               className="block w-full py-3.5 bg-zinc-800 hover:bg-zinc-700 text-white font-black text-xs rounded-xl active:scale-95 transition-all border border-zinc-700"
