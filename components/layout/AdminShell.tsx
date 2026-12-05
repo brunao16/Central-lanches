@@ -21,6 +21,7 @@ import {
   X,
   QrCode,
   Flame,
+  Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import GlobalOrderNotifier from "@/components/GlobalOrderNotifier";
@@ -37,6 +38,7 @@ const navigation = [
   { name: "Estoque", href: "/estoque", icon: Package },
   { name: "Clientes", href: "/clientes", icon: Users },
   { name: "Relatórios", href: "/relatorios", icon: FileSpreadsheet },
+  { name: "Planos", href: "/planos", icon: Crown },
   { name: "Configurações", href: "/configuracoes", icon: Settings },
 ];
 

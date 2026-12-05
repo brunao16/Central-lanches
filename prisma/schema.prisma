@@ -20,6 +20,7 @@ model Setting {
   deliveryFee     Int      @default(500) // em centavos (R$ 5,00)
   rewardThreshold Int      @default(100) // pontos para resgate
   rewardDiscount  Int      @default(1500) // R$ 15,00 de desconto
+  plan            String   @default("ILIMITADO") // START | PRO | ILIMITADO
   updatedAt       DateTime @updatedAt
 }
 

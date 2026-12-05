@@ -29,6 +29,7 @@ const updateSettingsSchema = z.object({
   deliveryFee: z.number().int().min(0).optional(),
   rewardThreshold: z.number().int().min(1).optional(),
   rewardDiscount: z.number().int().min(0).optional(),
+  plan: z.enum(["START", "PRO", "ILIMITADO"]).optional(),
 });
 
 export async function PUT(req: Request) {

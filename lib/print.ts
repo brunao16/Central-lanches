@@ -224,12 +224,7 @@ export function printReceipt(order: PrintOrderData, target: PrintTarget = "CUSTO
     }
   
   <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.focus();
-        window.print();
-      }, 250);
-    };
+    // Impressão disparada pelo documento pai para garantir compatibilidade ao reutilizar iframe
   </script>
 </body>
 </html>
@@ -237,10 +232,18 @@ export function printReceipt(order: PrintOrderData, target: PrintTarget = "CUSTO
 
   try {
     const doc = printIframe.contentDocument || printIframe.contentWindow?.document;
-    if (doc) {
+    if (doc && printIframe.contentWindow) {
       doc.open();
       doc.write(html);
       doc.close();
+      setTimeout(() => {
+        try {
+          printIframe.contentWindow?.focus();
+          printIframe.contentWindow?.print();
+        } catch (printErr) {
+          console.error("Erro ao disparar impressão no iframe:", printErr);
+        }
+      }, 300);
       return;
     }
   } catch (err) {
@@ -252,6 +255,10 @@ export function printReceipt(order: PrintOrderData, target: PrintTarget = "CUSTO
   if (printWindow) {
     printWindow.document.write(html);
     printWindow.document.close();
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 300);
   }
 }
 

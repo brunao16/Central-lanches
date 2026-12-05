@@ -76,6 +76,7 @@ export default function CaixaPage() {
   const [mobileTab, setMobileTab] = useState<"catalog" | "cart">("catalog");
   const [newOrdersAlert, setNewOrdersAlert] = useState<any[]>([]);
   const [autoPrintEnabled, setAutoPrintEnabled] = useState(true);
+  const autoPrintEnabledRef = useRef(true);
   const prevOrdersCountRef = useRef<number>(0);
   const isFirstLoadRef = useRef(true);
   const printedOrderIdsRef = useRef<Set<string>>(new Set());
@@ -84,13 +85,16 @@ export default function CaixaPage() {
   useEffect(() => {
     const saved = localStorage.getItem("central_lanches_autoprint_caixa");
     if (saved !== null) {
-      setAutoPrintEnabled(saved === "true");
+      const enabled = saved === "true";
+      setAutoPrintEnabled(enabled);
+      autoPrintEnabledRef.current = enabled;
     }
   }, []);
 
   function toggleAutoPrint() {
     const nextVal = !autoPrintEnabled;
     setAutoPrintEnabled(nextVal);
+    autoPrintEnabledRef.current = nextVal;
     localStorage.setItem("central_lanches_autoprint_caixa", String(nextVal));
   }
 
@@ -136,11 +140,13 @@ export default function CaixaPage() {
           playContinuousAlertSound();
           setNewOrdersAlert(novos);
 
-          // Se auto-impressão estiver ativada, imprime cada um imediatamente
-          if (autoPrintEnabled) {
-            unprintedOrders.forEach((order: any) => {
+          // Se auto-impressão estiver ativada, imprime cada um em fila para não sobrescrever o iframe
+          if (autoPrintEnabledRef.current) {
+            unprintedOrders.forEach((order: any, idx: number) => {
               printedOrderIdsRef.current.add(order.id);
-              printIncomingOrder(order);
+              setTimeout(() => {
+                printIncomingOrder(order);
+              }, idx * 1500);
             });
           }
         } else if (novos.length === 0) {
@@ -200,12 +206,19 @@ export default function CaixaPage() {
     }
   }
 
+  // Carregamento inicial e polling estável de novos pedidos (não reinicia ao digitar no caixa)
   useEffect(() => {
     loadData();
     checkIncomingOrders();
     const interval = setInterval(checkIncomingOrders, 5000);
+    return () => {
+      clearInterval(interval);
+      stopContinuousAlertSound();
+    };
+  }, []);
 
-    // Atalhos de Teclado no Caixa
+  // Atalhos de Teclado no Caixa
+  useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "F2") {
         e.preventDefault();
@@ -223,8 +236,6 @@ export default function CaixaPage() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      clearInterval(interval);
-      stopContinuousAlertSound();
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [cart, register, orderType, paymentMethod, customerName, customerPhone, deliveryAddress, discount, amountReceived]);
